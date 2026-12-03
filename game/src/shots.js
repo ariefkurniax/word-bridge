@@ -2,14 +2,15 @@
 // is reached by playing real moves through bridge.js (the same submitWord
 // the buttons call), never by faking a picture of the game.
 
-import { startCanyon, submitWord, requiredLetter, scoreWord } from "./bridge.js";
+import { startCanyon, submitWord, requiredLetter, scorePlank } from "./bridge.js";
 import { findBuildableWord } from "./words.js";
 import { runeSatisfied } from "./levels.js";
 
-// Plays one plank the way a good player would: the best buildable word.
+// Plays one plank the way a strong player would: the buildable word worth
+// the most points right now, streak multiplier and golden doubling counted.
 function playBestPlank(state) {
   const word =
-    findBuildableWord(requiredLetter(state), state.rune, state.rack, runeSatisfied, scoreWord) || state.solution;
+    findBuildableWord(requiredLetter(state), state.rune, state.rack, runeSatisfied, (w) => scorePlank(state, w).points) || state.solution;
   return submitWord(state, word);
 }
 
@@ -26,9 +27,10 @@ export function applyShot(shot, api) {
   }
   startCanyon(state);
   if (shot === "play") {
-    // Five planks down: the bridge is past halfway and the next plank is
-    // Sunset's second rune plank, so the shot shows the rune banner live
-    // with a word half-built on the rack.
+    // Five planks down: golden plank 3 is in the bridge, the streak is
+    // burning, and plank 6 ahead is Sunset's golden rune plank — the shot
+    // shows the chain chips, streak badge, golden banner and a word
+    // half-built on the rack.
     playBestPlank(state);
     playBestPlank(state);
     playBestPlank(state);
@@ -41,8 +43,12 @@ export function applyShot(shot, api) {
     return;
   }
   if (shot === "feedback") {
-    // Play until a rune plank has just been laid (Sunset's first rune is
-    // plank 3), so the score popup shows the rune bonus.
+    // Six planks down: the golden rune plank has just landed, so the score
+    // popup shows the full breakdown — streak multiplier, golden double
+    // and rune bonus in one glance.
+    playBestPlank(state);
+    playBestPlank(state);
+    playBestPlank(state);
     playBestPlank(state);
     playBestPlank(state);
     playBestPlank(state);

@@ -4,7 +4,7 @@
 import { LEVELS } from "./levels.js";
 import {
   createGame, startCanyon, pickTile, unpickLast, clearBuilt, typeLetter,
-  builtWord, submitWord, useRope,
+  builtWord, submitWord, useRope, useHint,
 } from "./bridge.js";
 import { renderAll } from "./render.js";
 import { bindInput } from "./input.js";
@@ -21,8 +21,12 @@ const els = {
   plankCount: document.getElementById("hud-planks"),
   canyonName: document.getElementById("hud-canyon"),
   ropes: document.getElementById("hud-ropes"),
+  streak: document.getElementById("hud-streak"),
+  streakWrap: document.getElementById("hud-streak-wrap"),
+  chainStrip: document.getElementById("chain-strip"),
   nextLetter: document.getElementById("next-letter"),
   nextLetterLabel: document.getElementById("next-letter-label"),
+  nextLetterBox: document.getElementById("next-letter-box"),
   runeBanner: document.getElementById("rune-banner"),
   builtTiles: document.getElementById("built-tiles"),
   rack: document.getElementById("rack"),
@@ -30,6 +34,7 @@ const els = {
   popup: document.getElementById("popup"),
   placeBtn: document.getElementById("place-btn"),
   clearBtn: document.getElementById("clear-btn"),
+  hintBtn: document.getElementById("hint-btn"),
   ropeBtn: document.getElementById("rope-btn"),
   menuBtn: document.getElementById("menu-btn"),
   menu: document.getElementById("menu"),
@@ -38,6 +43,7 @@ const els = {
   win: document.getElementById("win"),
   winStars: document.getElementById("win-stars"),
   winScore: document.getElementById("win-score"),
+  winFlair: document.getElementById("win-flair"),
   winChain: document.getElementById("win-chain"),
   playAgainBtn: document.getElementById("play-again-btn"),
   nextCanyonBtn: document.getElementById("next-canyon-btn"),
@@ -97,6 +103,11 @@ const handlers = {
   },
   onRope() {
     const result = useRope(state);
+    if (result.message) announce(result.message);
+    render();
+  },
+  onHint() {
+    const result = useHint(state);
     if (result.message) announce(result.message);
     render();
   },
