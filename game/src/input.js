@@ -1,0 +1,42 @@
+// input.js — player input for Word Bridge: rack tile clicks, built-tile
+// removal, physical keyboard typing, and the action buttons. Every path
+// funnels into the same handlers, which main.js wires to bridge.js rules.
+
+export function bindInput(els, handlers) {
+  els.rack.addEventListener("click", (event) => {
+    const tile = event.target.closest("[data-tile]");
+    if (tile) handlers.onPickTile(Number(tile.dataset.tile));
+  });
+
+  els.builtTiles.addEventListener("click", (event) => {
+    const tile = event.target.closest("[data-built]");
+    if (tile) handlers.onUnpickTo(Number(tile.dataset.built));
+  });
+
+  els.placeBtn.addEventListener("click", () => handlers.onPlace());
+  els.clearBtn.addEventListener("click", () => handlers.onClear());
+  els.ropeBtn.addEventListener("click", () => handlers.onRope());
+  els.menuBtn.addEventListener("click", () => handlers.onMenu());
+  els.startBtn.addEventListener("click", () => handlers.onStart());
+  els.playAgainBtn.addEventListener("click", () => handlers.onStart());
+  els.nextCanyonBtn.addEventListener("click", () => handlers.onNextCanyon());
+  els.winMenuBtn.addEventListener("click", () => handlers.onMenu());
+
+  els.levelSelect.addEventListener("click", (event) => {
+    const btn = event.target.closest("[data-level]");
+    if (btn) handlers.onChooseLevel(Number(btn.dataset.level));
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Enter") {
+      handlers.onPlace();
+      event.preventDefault();
+    } else if (event.key === "Backspace") {
+      handlers.onBackspace();
+      event.preventDefault();
+    } else if (/^[a-zA-Z]$/.test(event.key)) {
+      handlers.onTypeLetter(event.key.toLowerCase());
+    }
+  });
+}

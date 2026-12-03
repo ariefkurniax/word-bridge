@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Bridge — cross the canyon with word planks</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-brand">🌉 Word Bridge</div>
+    <div class="hud-item"><span class="hud-label">Canyon</span><span id="hud-canyon">Sunset Canyon</span></div>
+    <div class="hud-item"><span class="hud-label">Planks</span><span id="hud-planks">0 / 8</span></div>
+    <div class="hud-item"><span class="hud-label">Score</span><span id="hud-score">0</span></div>
+    <div class="hud-item"><span class="hud-label">Ropes</span><span id="hud-ropes">🪢🪢🪢</span></div>
+    <button id="menu-btn" class="hud-btn">Menu</button>
+  </header>
+
+  <main id="stage">
+    <div id="scene"></div>
+    <div id="popup" hidden></div>
+    <div id="toast" class="toast" hidden></div>
+
+    <section id="menu" class="overlay">
+      <div class="panel">
+        <h1>🌉 Word Bridge</h1>
+        <p class="tagline">Cross the canyon one word at a time. Every plank is a word — and every word must start with the <strong>last letter</strong> of the plank before it.</p>
+        <div class="howto">
+          <h2>How to play</h2>
+          <ul>
+            <li>🔤 Build a word from your <strong>9 letter tiles</strong> — click tiles or just type. Press <strong>Enter</strong> to lay the plank.</li>
+            <li>🔗 Chain rule: the carved start word is <strong>RIVER</strong>, so your first plank must start with <strong>R</strong>. If you lay <strong>ROPE</strong>, the next plank starts with <strong>E</strong>.</li>
+            <li>🔮 <strong>Rune planks</strong> carry a rule (contain a letter, end with E, a double letter…). Obey it for a <strong>+25 bonus</strong> — break it and the plank is rejected.</li>
+            <li>🪢 Stuck? <strong>Use a rope</strong> and a valid word swings into place. You have 3 ropes; saving them earns more stars.</li>
+            <li>🏆 Score = word length², +25 per rune, +15 for words of 7+ letters. Reach the far cliff to win!</li>
+          </ul>
+        </div>
+        <div id="level-select" class="level-select">
+          <button data-level="0" class="level-btn chosen"><strong>🌇 Sunset Canyon</strong><span>8 planks · gentle start</span></button>
+          <button data-level="1" class="level-btn"><strong>🌅 Dawn Canyon</strong><span>10 planks · more runes</span></button>
+          <button data-level="2" class="level-btn"><strong>🏮 Lantern Canyon</strong><span>12 planks · night crossing</span></button>
+        </div>
+        <button id="start-btn" class="big-btn">Start crossing →</button>
+      </div>
+    </section>
+
+    <section id="win" class="overlay" hidden>
+      <div class="panel win-panel">
+        <h1>🎉 You crossed the canyon!</h1>
+        <div id="win-stars" class="stars">★★★</div>
+        <p class="win-score-line">Final score <strong id="win-score">0</strong></p>
+        <p class="win-chain-label">Your word chain:</p>
+        <div id="win-chain" class="win-chain"></div>
+        <div class="win-buttons">
+          <button id="next-canyon-btn" class="big-btn">Next canyon →</button>
+          <button id="play-again-btn" class="big-btn secondary">Play again</button>
+          <button id="win-menu-btn" class="big-btn secondary">Menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="rune-banner" class="rune-banner"></div>
+
+  <section id="play-area">
+    <div class="next-letter-box">
+      <span id="next-letter-label">Next plank starts with</span>
+      <span id="next-letter">R</span>
+    </div>
+    <div class="build-box">
+      <div id="built-tiles" class="built-tiles"><span class="built-empty">Click rack tiles or type letters…</span></div>
+      <div id="rack" class="rack"></div>
+    </div>
+    <div class="actions">
+      <button id="place-btn" class="action-btn primary">Lay plank ⏎</button>
+      <button id="clear-btn" class="action-btn">Clear</button>
+      <button id="rope-btn" class="action-btn rope">🪢 Use a rope (3 left)</button>
+    </div>
+  </section>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
