@@ -18,10 +18,13 @@ export function bindInput(els, handlers) {
   els.hintBtn.addEventListener("click", () => handlers.onHint());
   els.ropeBtn.addEventListener("click", () => handlers.onRope());
   els.menuBtn.addEventListener("click", () => handlers.onMenu());
+  els.soundBtn.addEventListener("click", () => handlers.onToggleSound());
   els.startBtn.addEventListener("click", () => handlers.onStart());
   els.playAgainBtn.addEventListener("click", () => handlers.onStart());
   els.nextCanyonBtn.addEventListener("click", () => handlers.onNextCanyon());
   els.winMenuBtn.addEventListener("click", () => handlers.onMenu());
+  els.retryBtn.addEventListener("click", () => handlers.onStart());
+  els.loseMenuBtn.addEventListener("click", () => handlers.onMenu());
 
   els.levelSelect.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-level]");

@@ -9,12 +9,14 @@
 <body>
 <div id="app">
   <header id="hud">
-    <div class="hud-brand">🌉 Word Bridge</div>
+    <div class="hud-brand">Word Bridge</div>
     <div class="hud-item"><span class="hud-label">Canyon</span><span id="hud-canyon">Sunset Canyon</span></div>
-    <div class="hud-item"><span class="hud-label">Planks</span><span id="hud-planks">0 / 8</span></div>
+    <div class="hud-item hud-progress"><span class="hud-label">Planks</span><span id="hud-planks">0 / 8</span><span id="hud-pips" class="pips"></span></div>
     <div class="hud-item"><span class="hud-label">Score</span><span id="hud-score">0</span></div>
     <div class="hud-item" id="hud-streak-wrap"><span class="hud-label">Streak</span><span id="hud-streak">—</span></div>
-    <div class="hud-item"><span class="hud-label">Ropes</span><span id="hud-ropes">🪢🪢🪢</span></div>
+    <div class="hud-item"><span class="hud-label">Ropes</span><span id="hud-ropes"></span></div>
+    <div class="hud-item" id="hud-strength-wrap"><span class="hud-label">Strength</span><span id="hud-strength"></span></div>
+    <button id="sound-btn" class="hud-btn" title="Toggle sound">Sound on</button>
     <button id="menu-btn" class="hud-btn">Menu</button>
   </header>
 
@@ -25,30 +27,46 @@
     <div id="toast" class="toast" hidden></div>
 
     <section id="menu" class="overlay">
-      <div class="panel">
-        <h1>🌉 Word Bridge</h1>
-        <p class="tagline">Cross the canyon one word at a time. Every plank is a word — and every word must start with the <strong>last letter</strong> of the plank before it.</p>
-        <div class="twist-chips">
-          <span class="twist-chip">🔗 Word chains</span>
-          <span class="twist-chip">🔮 Rune planks +25</span>
-          <span class="twist-chip">✨ Golden planks ×2</span>
-          <span class="twist-chip">🔥 Streak multipliers</span>
-        </div>
-        <div class="howto">
-          <h2>How to play</h2>
-          <ul>
-            <li>🔤 Build a word from your <strong>9 letter tiles</strong> — click tiles or just type. Press <strong>Enter</strong> to lay the plank.</li>
-            <li>🔗 Chain rule: start word <strong>RIVER</strong> → first plank starts with <strong>R</strong>. Lay <strong>ROPE</strong> and the next starts with <strong>E</strong>.</li>
-            <li>🔮 <strong>Rune planks</strong> carry a rule (contain a letter, end with E, a double letter…). Obey it for a <strong>+25 bonus</strong> — break it and the plank is rejected with the exact reason.</li>
-            <li>🔥 <strong>Streak:</strong> 6+ letter words in a row multiply points — ×2, ×3, ×4. Every 3rd plank is <strong>✨ golden</strong> and scores double!</li>
-            <li>💡 Stuck? <strong>Hint</strong> gives a clue (−10 points); a <strong>rope</strong> swings a valid word into place. Saving your 3 ropes earns more stars.</li>
-            <li>🏆 Score = word length² × streak × golden, +25 per rune. Reach the far cliff to win!</li>
-          </ul>
+      <div class="panel menu-panel">
+        <div class="menu-grid">
+          <div class="menu-left">
+            <h1>Word Bridge</h1>
+            <p class="tagline">Cross the canyon one word at a time. Every plank is a word — and every word must start with the <strong>last letter</strong> of the plank before it. The word you lay chooses the letter you play next!</p>
+            <div class="demo-chain" aria-label="Example chain">
+              <span class="demo-plank start">RIVER</span><span class="chain-arrow">→</span>
+              <span class="demo-plank">ROPE</span><span class="chain-arrow">→</span>
+              <span class="demo-plank gold">EAGLE ×2</span><span class="chain-arrow">→</span>
+              <span class="demo-plank">ECHO</span><span class="chain-arrow">→</span>
+              <span class="demo-plank rune">OCEAN R</span>
+            </div>
+            <p class="demo-note">RIVER ends with R, so the first plank starts with R. ROPE ends with E… chain your way to the far cliff!</p>
+            <div class="twist-chips">
+              <span class="twist-chip">Word chains</span>
+              <span class="twist-chip">Rune planks +25</span>
+              <span class="twist-chip">Golden planks ×2</span>
+              <span class="twist-chip">Streak multipliers</span>
+              <span class="twist-chip">Echo tile +10</span>
+              <span class="twist-chip">Bold endings +10</span>
+            </div>
+          </div>
+          <div class="menu-right">
+            <div class="howto">
+              <h2>How to play</h2>
+              <ul>
+                <li>Build a word from your <strong>9 letter tiles</strong> — click tiles or type. Press <strong>Enter</strong> to lay the plank.</li>
+                <li>The <strong>preview bar</strong> checks every rule live: chain letter, real word, rune — and the points you would score.</li>
+                <li><strong>Rune planks</strong> carry a rule (contain a letter, a double letter, at most 6 letters…). Obey it for <strong>+25</strong>.</li>
+                <li><strong>Streak:</strong> 6+ letter words in a row multiply points ×2, ×3, ×4. Every 3rd plank is <strong>golden</strong> and scores double. A 7+ letter word laid with no cracks is a <strong>perfect plank +20</strong>.</li>
+                <li><strong>Beware cracks:</strong> a wrong word cracks the plank. <strong>Three cracks and you fall!</strong> A <strong>hint</strong> costs 10 points; a <strong>rope</strong> lays a valid word for you.</li>
+                <li>Score = length² × streak × golden, plus bonuses. Reach the far cliff to win!</li>
+              </ul>
+            </div>
+          </div>
         </div>
         <div id="level-select" class="level-select">
-          <button data-level="0" class="level-btn chosen"><strong>🌇 Sunset Canyon</strong><span>8 planks · gentle start</span></button>
-          <button data-level="1" class="level-btn"><strong>🌅 Dawn Canyon</strong><span>10 planks · more runes</span></button>
-          <button data-level="2" class="level-btn"><strong>🏮 Lantern Canyon</strong><span>12 planks · night crossing</span></button>
+          <button data-level="0" class="level-btn chosen"><strong>Sunset Canyon</strong><span>8 planks · learn the chain</span></button>
+          <button data-level="1" class="level-btn"><strong>Dawn Canyon</strong><span>10 planks · gust runes cap your words</span></button>
+          <button data-level="2" class="level-btn"><strong>Lantern Canyon</strong><span>12 planks · runes nearly every plank</span></button>
         </div>
         <button id="start-btn" class="big-btn">Start crossing →</button>
       </div>
@@ -56,7 +74,7 @@
 
     <section id="win" class="overlay" hidden>
       <div class="panel win-panel">
-        <h1>🎉 You crossed the canyon!</h1>
+        <h1>You crossed the canyon!</h1>
         <div id="win-stars" class="stars">★★★</div>
         <p class="win-score-line">Final score <strong id="win-score">0</strong></p>
         <p id="win-flair" class="win-flair"></p>
@@ -69,9 +87,24 @@
         </div>
       </div>
     </section>
+
+    <section id="lose" class="overlay" hidden>
+      <div class="panel lose-panel">
+        <h1>The plank gave way!</h1>
+        <p class="win-score-line">Score <strong id="lose-score">0</strong></p>
+        <p id="lose-progress" class="win-flair"></p>
+        <p class="win-chain-label">Your chain before the fall:</p>
+        <div id="lose-chain" class="win-chain"></div>
+        <div class="win-buttons">
+          <button id="retry-btn" class="big-btn">Try the crossing again</button>
+          <button id="lose-menu-btn" class="big-btn secondary">Menu</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="rune-banner" class="rune-banner"></div>
+  <div id="preview-bar" class="preview-bar" hidden></div>
 
   <section id="play-area">
     <div class="next-letter-box" id="next-letter-box">
@@ -84,9 +117,9 @@
     </div>
     <div class="actions">
       <button id="place-btn" class="action-btn primary">Lay plank ⏎</button>
-      <button id="hint-btn" class="action-btn hint">💡 Hint (−10)</button>
+      <button id="hint-btn" class="action-btn hint">Hint (−10)</button>
       <button id="clear-btn" class="action-btn">Clear</button>
-      <button id="rope-btn" class="action-btn rope">🪢 Use a rope (3 left)</button>
+      <button id="rope-btn" class="action-btn rope">Use a rope (3 left)</button>
     </div>
   </section>
 </div>
