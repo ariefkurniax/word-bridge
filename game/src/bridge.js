@@ -1,15 +1,18 @@
 // bridge.js — the Word Bridge game state and rules: laying word planks,
-// rune checks, scoring, cracks, ropes, hints, and winning or falling.
+// rune checks, scoring, cracks, ropes, hints, the next-letter forecast,
+// the Endless Canyon score-chase, and winning or falling.
 // No DOM code lives here; the renderer reads the state this module returns.
 //
 // The twist: every plank is a word, and every word must start with the
 // last letter of the plank before it, so the word you lay also chooses
-// the letter you must play next. Bold endings (J, Q, X, Z, K, V) pay a
-// bonus but leave a hard letter to start from. Wrong words crack the
-// plank: three cracks and the bridge gives way.
+// the letter you must play next. The forecast makes that choice explicit:
+// before you commit, the preview tells you which letter your word hands
+// on and how hard that letter will be to start from. Bold endings
+// (J, Q, X, Z, K, V) pay a bonus but leave a hard letter to start from.
+// Wrong words crack the plank: three cracks and the bridge gives way.
 
 import { LEVELS, RUNE_KINDS, runeSatisfied, runeBrokenReason, runeMissing } from "./levels.js";
-import { isWord, canBuildFromRack, letterCounts, pickSolution, makeRack, findBuildableWord } from "./words.js";
+import { isWord, canBuildFromRack, letterCounts, pickSolution, makeRack, findBuildableWord, continuationCount } from "./words.js";
 
 export const RACK_SIZE = 9;
 export const START_ROPES = 3;
@@ -24,6 +27,9 @@ export const GOLDEN_EVERY = 3;
 export const HINT_COST = 10;
 export const MAX_CRACKS = 3;
 export const RARE_ENDINGS = "jqxzkv";
+export const ENDLESS_ROPE_EVERY = 10;
+
+const BEST_KEY = "wordbridge-endless-best";
 
 // Deterministic random source (mulberry32) so a ?seed= replays identically.
 export function mulberry32(seed) {
@@ -64,6 +70,22 @@ export function isBoldEnding(word) {
   return word.length > 0 && RARE_ENDINGS.includes(word[word.length - 1]);
 }
 
+// The next-letter forecast for a word about to be laid: the letter it
+// hands to the next plank, how many dictionary words start with that
+// letter, and a plain difficulty read. This is the game's central
+// decision made visible — an easy hand-on keeps the chain flowing, a
+// bold ending banks +10 and dares you to start from a hard letter.
+export function forecastFor(word) {
+  const letter = word[word.length - 1];
+  const count = continuationCount(letter);
+  const bold = RARE_ENDINGS.includes(letter);
+  const band = count >= 70 ? "easy" : count >= 28 ? "steady" : count >= 12 ? "tricky" : "hard";
+  const label = bold
+    ? `Hands on ${letter.toUpperCase()} — bold +${BOLD_BONUS}, ${band} start`
+    : `Hands on ${letter.toUpperCase()} — ${band} next`;
+  return { letter, count, band, bold, label };
+}
+
 // Full scoring for laying `word` as the next plank: base length² scaled by
 // the streak multiplier (6+ letter words only) and doubled on a golden
 // plank, then the flat bonuses on top — rune +25, long word +15, perfect
@@ -83,14 +105,43 @@ export function scorePlank(state, word, echoUsed = false) {
   return { points, base, multiplier, golden, runeBonus, longBonus, perfect, perfectBonus, echoBonus, boldBonus };
 }
 
-// Fresh game state for one canyon. `phase` is "menu", "playing", "won"
-// or "lost" (the plank cracked through and the explorer fell).
+// The best Endless run so far, kept in localStorage when the browser
+// allows it and in memory otherwise. { score, planks } — score first.
+let memoryBest = { score: 0, planks: 0 };
+export function loadBestEndless() {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(BEST_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.score === "number") return { score: parsed.score, planks: parsed.planks || 0 };
+      }
+    }
+  } catch {
+    // Storage blocked (private mode, headless): fall through to memory.
+  }
+  return { ...memoryBest };
+}
+
+export function saveBestEndless(best) {
+  memoryBest = { ...best };
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(BEST_KEY, JSON.stringify(best));
+  } catch {
+    // In-memory best still stands for this session.
+  }
+}
+
+// Fresh game state for one canyon (or Endless). `phase` is "menu",
+// "playing", "won" or "lost" (the plank cracked through and the
+// explorer fell). Endless never reaches "won": the run ends at the fall.
 export function createGame(levelIndex, seed) {
   const level = LEVELS[levelIndex];
   const rng = mulberry32(seed * 1000 + levelIndex * 77 + 13);
   const state = {
     levelIndex,
     level,
+    endless: Boolean(level.endless),
     seed,
     rng,
     phase: "menu",
@@ -114,6 +165,8 @@ export function createGame(levelIndex, seed) {
     popup: null,
     shake: false,
     lastPlaced: null,
+    bestEndless: loadBestEndless(),
+    newBest: false,
   };
   // Deal the first rack right away so the menu backdrop already shows tiles.
   dealPlank(state);
@@ -126,12 +179,25 @@ export function requiredLetter(state) {
   return prev[prev.length - 1];
 }
 
+// Whether the plank about to be laid carries a rune. Fixed canyons list
+// their rune planks; Endless deals a rune on every third plank from the
+// third on, plus the occasional surprise — always through the same
+// solvability retry below, so an Endless rune is never impossible.
+function plankHasRune(state) {
+  const plankIndex = state.planks.length;
+  if (state.endless) {
+    if (plankIndex < 2) return false;
+    if (plankIndex % 3 === 2) return true;
+    return state.rng() < 0.2;
+  }
+  return state.level.runePlanks.includes(plankIndex);
+}
+
 // Chooses the rune for the plank about to be laid (or null). Retries a few
 // rune kinds until one has a dictionary solution from this start letter, so
 // a rune plank is never impossible.
 function chooseRune(state) {
-  const plankIndex = state.planks.length;
-  if (!state.level.runePlanks.includes(plankIndex)) return null;
+  if (!plankHasRune(state)) return null;
   const start = requiredLetter(state);
   for (let attempt = 0; attempt < 12; attempt++) {
     const kind = RUNE_KINDS[Math.floor(state.rng() * RUNE_KINDS.length)];
@@ -144,7 +210,8 @@ function chooseRune(state) {
 // Deals the rack for the next plank: a hidden solution word (always
 // buildable from the rack) plus distractor tiles. One tile glows as the
 // echo tile: build your word with it for +10. A fresh plank starts with
-// no cracks.
+// no cracks. Endless uses this exact generator, so every Endless rack
+// carries the same solvability proof as a canyon rack.
 export function dealPlank(state) {
   const start = requiredLetter(state);
   state.rune = chooseRune(state);
@@ -162,6 +229,19 @@ export function dealPlank(state) {
   state.hintOffered = false;
 }
 
+// True when the current rack provably holds a legal word for this plank:
+// the hidden solution is buildable from the tiles and the solver finds a
+// buildable word through the same path the rope button uses. The
+// autotest asserts this for every rack it deals, Endless included.
+export function rackProvenSolvable(state) {
+  if (!state.solution) return false;
+  if (!canBuildFromRack(state.solution, state.rack)) return false;
+  if (state.solution[0] !== requiredLetter(state)) return false;
+  if (state.rune && !runeSatisfied(state.rune, state.solution)) return false;
+  const found = findBuildableWord(requiredLetter(state), state.rune, state.rack, runeSatisfied, (w) => scoreWord(w, state.rune));
+  return found !== null;
+}
+
 // Starts (or restarts) the canyon in this state.
 export function startCanyon(state) {
   state.planks = [];
@@ -174,6 +254,8 @@ export function startCanyon(state) {
   state.feedback = null;
   state.popup = null;
   state.lastPlaced = null;
+  state.newBest = false;
+  state.bestEndless = loadBestEndless();
   state.phase = "playing";
   dealPlank(state);
 }
@@ -237,9 +319,11 @@ export function typeLetter(state, letter) {
   if (idx >= 0) pickTile(state, idx);
 }
 
-// Live read on the word being built, for the preview bar: every rule as a
-// check with its exact state, the points it would score, and the letter
-// it would hand to the next plank. Nothing here mutates the game.
+// Live read on the word being built, for the feedback zone: every rule as
+// a check with its exact state, the points it would score, and — when the
+// word is valid — the next-letter forecast: which letter it hands on, how
+// hard that start will be, and whether the next plank is golden.
+// Nothing here mutates the game.
 export function previewWord(state) {
   const word = builtWord(state);
   const start = requiredLetter(state);
@@ -279,6 +363,8 @@ export function previewWord(state) {
     echoUsed: echoUsed(state),
     bold: isBoldEnding(word),
     nextLetter: word.length > 0 ? word[word.length - 1] : null,
+    forecast: submittable ? forecastFor(word) : null,
+    nextGolden: submittable ? isGoldenPlank(state.planks.length + 1) : false,
   };
 }
 
@@ -295,7 +381,8 @@ function firstMissingLetter(word, rack) {
 // Places a word on the bridge if the rules allow it. Returns a result the
 // renderer turns into feedback: { ok, message, points, multiplier, golden,
 // runeBonus, won, lost }. A rejection keeps its exact reason, cracks the
-// plank, and offers a hint; the third crack drops the explorer.
+// plank, and offers a hint; the third crack drops the explorer. In
+// Endless the fall ends the run and banks the score against the best.
 export function submitWord(state, rawWord) {
   const word = (rawWord || "").toLowerCase();
   const start = requiredLetter(state);
@@ -305,9 +392,16 @@ export function submitWord(state, rawWord) {
     state.popup = null;
     if (state.cracks >= MAX_CRACKS) {
       state.phase = "lost";
+      if (state.endless && state.score > state.bestEndless.score) {
+        state.bestEndless = { score: state.score, planks: state.planks.length };
+        state.newBest = true;
+        saveBestEndless(state.bestEndless);
+      }
       state.feedback = {
         ok: false,
-        message: `${message} That was the third crack — the plank gave way and the explorer fell into the river!`,
+        message: state.endless
+          ? `${message} That was the third crack — the Endless run ends at ${state.planks.length} planks!`
+          : `${message} That was the third crack — the plank gave way and the explorer fell into the river!`,
       };
       return { ok: false, lost: true, message: state.feedback.message };
     }
@@ -348,16 +442,22 @@ export function submitWord(state, rawWord) {
   }
   state.lastPlaced = word;
   state.popup = { ...scored, word };
-  const won = state.planks.length >= state.level.planks;
+  const won = !state.endless && state.planks.length >= state.level.planks;
+  let ropeNote = "";
+  if (state.endless && state.planks.length % ENDLESS_ROPE_EVERY === 0 && state.ropes < START_ROPES) {
+    state.ropes += 1;
+    ropeNote = ` ${state.planks.length} planks — a rope is restored!`;
+  }
   state.feedback = {
     ok: true,
-    message: won
-      ? `The last plank lands — you crossed ${state.level.name}!`
-      : scored.perfect
-        ? `${word.toUpperCase()} lands perfect — no cracks! The explorer steps on.`
-        : scored.multiplier > 1
-          ? `${word.toUpperCase()} holds firm — streak ×${scored.multiplier}! The explorer steps on.`
-          : `${word.toUpperCase()} holds firm. The explorer steps on.`,
+    message:
+      (won
+        ? `The last plank lands — you crossed ${state.level.name}!`
+        : scored.perfect
+          ? `${word.toUpperCase()} lands perfect — no cracks! The explorer steps on.`
+          : scored.multiplier > 1
+            ? `${word.toUpperCase()} holds firm — streak ×${scored.multiplier}! The explorer steps on.`
+            : `${word.toUpperCase()} holds firm. The explorer steps on.`) + ropeNote,
   };
   if (won) {
     state.phase = "won";
@@ -432,4 +532,24 @@ export function starsFor(state) {
   if (state.ropes >= 3) return 3;
   if (state.ropes === 2) return 2;
   return 1;
+}
+
+// One-line grade for a finished run. A canyon grades on points per plank
+// (long words, streaks and bonuses all feed it); Endless grades on how
+// far the chain ran. Returns { grade, label } for the end panels.
+export function gradeFor(state) {
+  if (state.endless) {
+    const n = state.planks.length;
+    if (n >= 30) return { grade: "S", label: "Endless Legend" };
+    if (n >= 20) return { grade: "A", label: "Canyon Runner" };
+    if (n >= 12) return { grade: "B", label: "Long Chain" };
+    if (n >= 6) return { grade: "C", label: "Good Run" };
+    return { grade: "D", label: "Short Hop" };
+  }
+  const avg = state.planks.length > 0 ? state.score / state.planks.length : 0;
+  if (avg >= 135) return { grade: "S", label: "Canyon Master" };
+  if (avg >= 102) return { grade: "A", label: "Bridge Builder" };
+  if (avg >= 72) return { grade: "B", label: "Steady Crosser" };
+  if (avg >= 45) return { grade: "C", label: "Across!" };
+  return { grade: "D", label: "Scraped Across" };
 }

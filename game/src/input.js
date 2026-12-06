@@ -1,5 +1,6 @@
 // input.js — player input for Word Bridge: rack tile clicks, built-tile
-// removal, physical keyboard typing, and the action buttons. Every path
+// removal, physical keyboard typing, and the action buttons (including
+// the How to play sheet and the Try Endless calls to action). Every path
 // funnels into the same handlers, which main.js wires to bridge.js rules.
 
 export function bindInput(els, handlers) {
@@ -20,10 +21,14 @@ export function bindInput(els, handlers) {
   els.menuBtn.addEventListener("click", () => handlers.onMenu());
   els.soundBtn.addEventListener("click", () => handlers.onToggleSound());
   els.startBtn.addEventListener("click", () => handlers.onStart());
+  els.howtoBtn.addEventListener("click", () => handlers.onToggleHowto());
+  els.howtoClose.addEventListener("click", () => handlers.onToggleHowto());
   els.playAgainBtn.addEventListener("click", () => handlers.onStart());
   els.nextCanyonBtn.addEventListener("click", () => handlers.onNextCanyon());
+  els.tryEndlessBtn.addEventListener("click", () => handlers.onTryEndless());
   els.winMenuBtn.addEventListener("click", () => handlers.onMenu());
   els.retryBtn.addEventListener("click", () => handlers.onStart());
+  els.loseEndlessBtn.addEventListener("click", () => handlers.onTryEndless());
   els.loseMenuBtn.addEventListener("click", () => handlers.onMenu());
 
   els.levelSelect.addEventListener("click", (event) => {
@@ -39,6 +44,8 @@ export function bindInput(els, handlers) {
     } else if (event.key === "Backspace") {
       handlers.onBackspace();
       event.preventDefault();
+    } else if (event.key === "Escape") {
+      handlers.onCloseHowto();
     } else if (/^[a-zA-Z]$/.test(event.key)) {
       handlers.onTypeLetter(event.key.toLowerCase());
     }

@@ -1,7 +1,9 @@
-// levels.js — the three canyons of Word Bridge and the rune rules that can
-// be carved into a plank. Pure data plus the rune test/describe helpers.
+// levels.js — the canyons of Word Bridge and the rune rules that can be
+// carved into a plank. Pure data plus the rune test/describe helpers.
 // Each canyon has its own twist: Sunset teaches the chain, Dawn adds gust
-// runes that cap word length, Lantern stacks runes nearly every plank.
+// runes that cap word length, Lantern stacks runes nearly every plank,
+// and Endless Canyon never ends: procedurally dealt planks and runes,
+// score-chasing until the third crack drops you.
 
 export const LEVELS = [
   {
@@ -34,7 +36,24 @@ export const LEVELS = [
     runePlanks: [1, 2, 4, 5, 7, 8, 10, 11],
     palette: "night",
   },
+  {
+    id: "endless",
+    name: "Endless Canyon",
+    tagline: "No far cliff — chase your best score",
+    twist: "Planks and runes dealt forever from solvable racks. Every 10 planks restores a rope. How far can your chain run?",
+    planks: 0,
+    endless: true,
+    startWord: "endless",
+    runePlanks: [],
+    palette: "endless",
+  },
 ];
+
+// Index of the Endless Canyon in LEVELS (the three crossings come first).
+export const ENDLESS_INDEX = 3;
+// How many planks the Endless scene shows at once: the bridge scrolls,
+// keeping the newest planks, the current slot and two ghosts in view.
+export const ENDLESS_WINDOW = 8;
 
 // The rune kinds a plank can carry. `make` builds one concrete rune of the
 // kind, using the seeded rng so a canyon plays the same way every run.

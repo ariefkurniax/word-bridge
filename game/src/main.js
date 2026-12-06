@@ -2,7 +2,7 @@
 // creates the game, wires input to the rules, plays the sound cues, and
 // renders after every move.
 
-import { LEVELS } from "./levels.js";
+import { LEVELS, ENDLESS_INDEX } from "./levels.js";
 import {
   createGame, startCanyon, pickTile, unpickLast, clearBuilt, typeLetter,
   builtWord, submitWord, useRope, useHint,
@@ -29,38 +29,48 @@ const els = {
   strength: document.getElementById("hud-strength"),
   strengthWrap: document.getElementById("hud-strength-wrap"),
   chainStrip: document.getElementById("chain-strip"),
+  titleOverlay: document.getElementById("title-overlay"),
   nextLetter: document.getElementById("next-letter"),
   nextLetterLabel: document.getElementById("next-letter-label"),
   nextLetterBox: document.getElementById("next-letter-box"),
-  runeBanner: document.getElementById("rune-banner"),
-  previewBar: document.getElementById("preview-bar"),
+  feedbackZone: document.getElementById("feedback-zone"),
+  fzContext: document.getElementById("fz-context"),
+  fzResult: document.getElementById("fz-result"),
+  fzPreview: document.getElementById("fz-preview"),
   playArea: document.getElementById("play-area"),
   builtTiles: document.getElementById("built-tiles"),
   rack: document.getElementById("rack"),
-  toast: document.getElementById("toast"),
-  popup: document.getElementById("popup"),
   placeBtn: document.getElementById("place-btn"),
   clearBtn: document.getElementById("clear-btn"),
   hintBtn: document.getElementById("hint-btn"),
   ropeBtn: document.getElementById("rope-btn"),
   menuBtn: document.getElementById("menu-btn"),
   soundBtn: document.getElementById("sound-btn"),
-  menu: document.getElementById("menu"),
+  menuBar: document.getElementById("menu-bar"),
   startBtn: document.getElementById("start-btn"),
+  howtoBtn: document.getElementById("howto-btn"),
+  howtoSheet: document.getElementById("howto-sheet"),
+  howtoClose: document.getElementById("howto-close"),
   levelSelect: document.getElementById("level-select"),
+  endlessBest: document.getElementById("endless-best"),
   win: document.getElementById("win"),
   winStars: document.getElementById("win-stars"),
+  winGrade: document.getElementById("win-grade"),
   winScore: document.getElementById("win-score"),
   winFlair: document.getElementById("win-flair"),
   winChain: document.getElementById("win-chain"),
   playAgainBtn: document.getElementById("play-again-btn"),
   nextCanyonBtn: document.getElementById("next-canyon-btn"),
+  tryEndlessBtn: document.getElementById("try-endless-btn"),
   winMenuBtn: document.getElementById("win-menu-btn"),
   lose: document.getElementById("lose"),
+  loseTitle: document.getElementById("lose-title"),
+  loseGrade: document.getElementById("lose-grade"),
   loseScore: document.getElementById("lose-score"),
   loseProgress: document.getElementById("lose-progress"),
   loseChain: document.getElementById("lose-chain"),
   retryBtn: document.getElementById("retry-btn"),
+  loseEndlessBtn: document.getElementById("lose-endless-btn"),
   loseMenuBtn: document.getElementById("lose-menu-btn"),
   status: document.getElementById("status"),
 };
@@ -74,12 +84,13 @@ function render() {
   document.querySelectorAll("[data-level]").forEach((btn) => {
     btn.classList.toggle("chosen", Number(btn.dataset.level) === chosenLevel);
   });
+  els.startBtn.textContent = chosenLevel === ENDLESS_INDEX ? "Start Endless ∞" : "Start crossing →";
   if (state.popup && !shot && !autotest) {
     clearTimeout(popupTimer);
     popupTimer = setTimeout(() => {
       state.popup = null;
       renderAll(state, els, LEVELS);
-    }, 3200);
+    }, 3400);
   }
 }
 
@@ -147,16 +158,31 @@ const handlers = {
   onStart() {
     state = createGame(chosenLevel, seed);
     startCanyon(state);
-    announce(`Crossing ${state.level.name}. Lay ${state.level.planks} word planks to reach the far cliff. Three wrong words on one plank and you fall!`);
+    announce(
+      state.endless
+        ? `Endless Canyon. Chain word planks for as long as you can — best score ${state.bestEndless.score}. Three wrong words on one plank and the run ends!`
+        : `Crossing ${state.level.name}. Lay ${state.level.planks} word planks to reach the far cliff. Three wrong words on one plank and you fall!`
+    );
     render();
   },
   onNextCanyon() {
-    chosenLevel = Math.min(chosenLevel + 1, LEVELS.length - 1);
+    chosenLevel = Math.min(chosenLevel + 1, 2);
+    handlers.onStart();
+  },
+  onTryEndless() {
+    chosenLevel = ENDLESS_INDEX;
     handlers.onStart();
   },
   onMenu() {
     state = createGame(chosenLevel, seed);
+    els.howtoSheet.hidden = true;
     render();
+  },
+  onToggleHowto() {
+    els.howtoSheet.hidden = !els.howtoSheet.hidden;
+  },
+  onCloseHowto() {
+    els.howtoSheet.hidden = true;
   },
   onToggleSound() {
     const muted = toggleMute();
