@@ -1,9 +1,10 @@
 // levels.js — the canyons of Word Bridge and the rune rules that can be
 // carved into a plank. Pure data plus the rune test/describe helpers.
-// Each canyon has its own twist: Sunset teaches the chain, Dawn adds gust
-// runes that cap word length, Lantern stacks runes nearly every plank,
-// and Endless Canyon never ends: procedurally dealt planks and runes,
-// score-chasing until the third crack drops you.
+// Each canyon has its own hour and twist: Sunset teaches the chain under
+// a low sun, Dusk strings lanterns along the ropes and adds gust runes
+// that cap word length, Dawn crosses through river mist with runes
+// nearly every plank, and Endless Canyon never ends: procedurally dealt
+// planks and runes, score-chasing until the third crack drops you.
 
 export const LEVELS = [
   {
@@ -17,24 +18,24 @@ export const LEVELS = [
     palette: "sunset",
   },
   {
-    id: "dawn",
-    name: "Dawn Canyon",
-    tagline: "Headwinds and gust runes",
-    twist: "Gust runes cap your word length — light words only, or the plank sails away.",
+    id: "dusk",
+    name: "Dusk Canyon",
+    tagline: "Lantern light and gust runes",
+    twist: "Lanterns glow along the ropes as the light fades. Gust runes cap your word length — light words only, or the plank sails away.",
     planks: 10,
-    startWord: "bridge",
+    startWord: "lantern",
     runePlanks: [1, 3, 5, 7, 9],
-    palette: "dawn",
+    palette: "dusk",
   },
   {
-    id: "lantern",
-    name: "Lantern Canyon",
-    tagline: "A night crossing by lantern light",
-    twist: "Runes on nearly every plank, and the dark hides nothing: plan two letters ahead.",
+    id: "dawn",
+    name: "Dawn Canyon",
+    tagline: "Mist on the river, gold on the ropes",
+    twist: "Runes on nearly every plank, and the dawn mist hides nothing: plan two letters ahead.",
     planks: 12,
-    startWord: "lantern",
+    startWord: "sunrise",
     runePlanks: [1, 2, 4, 5, 7, 8, 10, 11],
-    palette: "night",
+    palette: "dawnmist",
   },
   {
     id: "endless",

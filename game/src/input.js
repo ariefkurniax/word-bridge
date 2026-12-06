@@ -17,6 +17,7 @@ export function bindInput(els, handlers) {
   els.placeBtn.addEventListener("click", () => handlers.onPlace());
   els.clearBtn.addEventListener("click", () => handlers.onClear());
   els.hintBtn.addEventListener("click", () => handlers.onHint());
+  els.swapBtn.addEventListener("click", () => handlers.onSwapArm());
   els.ropeBtn.addEventListener("click", () => handlers.onRope());
   els.menuBtn.addEventListener("click", () => handlers.onMenu());
   els.soundBtn.addEventListener("click", () => handlers.onToggleSound());

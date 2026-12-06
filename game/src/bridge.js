@@ -7,9 +7,12 @@
 // last letter of the plank before it, so the word you lay also chooses
 // the letter you must play next. The forecast makes that choice explicit:
 // before you commit, the preview tells you which letter your word hands
-// on and how hard that letter will be to start from. Bold endings
-// (J, Q, X, Z, K, V) pay a bonus but leave a hard letter to start from.
-// Wrong words crack the plank: three cracks and the bridge gives way.
+// on and how hard that letter will be to start from. Tiles carry Scrabble
+// letter values, so a rare-letter word outscores a plain one of the same
+// length — and bold endings (J, Q, X, Z, K, V) pay a bonus but leave a
+// hard letter to start from. Landing a rune plank earns a gift: a mended
+// rope, or a letter swap when the ropes are whole. Wrong words crack the
+// plank and strain the ropes: three cracks and the bridge gives way.
 
 import { LEVELS, RUNE_KINDS, runeSatisfied, runeBrokenReason, runeMissing } from "./levels.js";
 import { isWord, canBuildFromRack, letterCounts, pickSolution, makeRack, findBuildableWord, continuationCount } from "./words.js";
@@ -29,6 +32,29 @@ export const MAX_CRACKS = 3;
 export const RARE_ENDINGS = "jqxzkv";
 export const ENDLESS_ROPE_EVERY = 10;
 
+// Scrabble letter values: every tile shows its value, and a word's letter
+// points are twice the sum of its tiles. Rare letters (Q, Z, J, X) are
+// worth real points, so hunting them out of the rack is a scoring skill
+// on top of the chain rule.
+export const LETTER_VALUES = {
+  a: 1, b: 3, c: 3, d: 2, e: 1, f: 4, g: 2, h: 4, i: 1, j: 8, k: 5, l: 1, m: 3,
+  n: 1, o: 1, p: 3, q: 10, r: 1, s: 1, t: 1, u: 1, v: 4, w: 4, x: 8, y: 4, z: 10,
+};
+export const LETTER_POINT_FACTOR = 2;
+
+// Sum of a word's Scrabble letter values, e.g. "quartz" -> 24.
+export function letterValueSum(word) {
+  let sum = 0;
+  for (const ch of word.toLowerCase()) sum += LETTER_VALUES[ch] || 0;
+  return sum;
+}
+
+// A word's base points before streak, golden and flat bonuses: its letter
+// points (values ×2) plus length², so both rare letters and long words pay.
+export function wordBase(word) {
+  return letterValueSum(word) * LETTER_POINT_FACTOR + word.length * word.length;
+}
+
 const BEST_KEY = "wordbridge-endless-best";
 
 // Deterministic random source (mulberry32) so a ?seed= replays identically.
@@ -43,11 +69,12 @@ export function mulberry32(seed) {
   };
 }
 
-// Base points for one word before streak and golden factors: length
-// squared, plus the rune bonus, plus a chain bonus for words of 7+ letters.
-// The solver uses this to compare candidate words.
+// Base points for one word before streak and golden factors: letter
+// points plus length squared, plus the rune bonus, plus a chain bonus
+// for words of 7+ letters. The solver uses this to compare candidates,
+// so it hunts rare letters exactly the way the score does.
 export function scoreWord(word, rune) {
-  let points = word.length * word.length;
+  let points = wordBase(word);
   if (rune) points += RUNE_BONUS;
   if (word.length >= 7) points += LONG_WORD_BONUS;
   return points;
@@ -86,13 +113,17 @@ export function forecastFor(word) {
   return { letter, count, band, bold, label };
 }
 
-// Full scoring for laying `word` as the next plank: base length² scaled by
-// the streak multiplier (6+ letter words only) and doubled on a golden
-// plank, then the flat bonuses on top — rune +25, long word +15, perfect
-// plank +20 (7+ letters laid with no cracks), echo tile +10 (the glowing
-// rack tile was used), bold ending +10 (ends on J, Q, X, Z, K or V).
+// Full scoring for laying `word` as the next plank: the base (letter
+// points + length²) scaled by the streak multiplier (6+ letter words
+// only), then the flat bonuses — rune +25, long word +15, perfect plank
+// +20 (7+ letters laid with no cracks), echo tile +10 (the glowing rack
+// tile was used), bold ending +10 (ends on J, Q, X, Z, K or V). A golden
+// plank doubles the whole subtotal, bonuses included.
 export function scorePlank(state, word, echoUsed = false) {
-  const base = word.length * word.length;
+  const letterSum = letterValueSum(word);
+  const letterPoints = letterSum * LETTER_POINT_FACTOR;
+  const lengthPart = word.length * word.length;
+  const base = letterPoints + lengthPart;
   const multiplier = word.length >= STREAK_MIN_LENGTH ? nextMultiplier(state) : 1;
   const golden = isGoldenPlank(state.planks.length);
   const runeBonus = state.rune ? RUNE_BONUS : 0;
@@ -101,8 +132,9 @@ export function scorePlank(state, word, echoUsed = false) {
   const perfectBonus = perfect ? PERFECT_BONUS : 0;
   const echoBonus = echoUsed ? ECHO_BONUS : 0;
   const boldBonus = isBoldEnding(word) ? BOLD_BONUS : 0;
-  const points = base * multiplier * (golden ? 2 : 1) + runeBonus + longBonus + perfectBonus + echoBonus + boldBonus;
-  return { points, base, multiplier, golden, runeBonus, longBonus, perfect, perfectBonus, echoBonus, boldBonus };
+  const subtotal = base * multiplier + runeBonus + longBonus + perfectBonus + echoBonus + boldBonus;
+  const points = golden ? subtotal * 2 : subtotal;
+  return { points, base, letterSum, letterPoints, lengthPart, multiplier, golden, runeBonus, longBonus, perfect, perfectBonus, echoBonus, boldBonus, subtotal };
 }
 
 // The best Endless run so far, kept in localStorage when the browser
@@ -147,7 +179,10 @@ export function createGame(levelIndex, seed) {
     phase: "menu",
     planks: [],
     score: 0,
+    letterPointsTotal: 0,
     ropes: START_ROPES,
+    swaps: 0,
+    swapArmed: false,
     streak: 0,
     bestStreak: 1,
     hintsTotal: 0,
@@ -224,6 +259,7 @@ export function dealPlank(state) {
   state.echoIndex = Math.floor(state.rng() * state.rack.length);
   state.built = [];
   state.cracks = 0;
+  state.swapArmed = false;
   state.hintLevel = 0;
   state.hintText = null;
   state.hintOffered = false;
@@ -246,7 +282,10 @@ export function rackProvenSolvable(state) {
 export function startCanyon(state) {
   state.planks = [];
   state.score = 0;
+  state.letterPointsTotal = 0;
   state.ropes = START_ROPES;
+  state.swaps = 0;
+  state.swapArmed = false;
   state.streak = 0;
   state.bestStreak = 1;
   state.hintsTotal = 0;
@@ -258,6 +297,21 @@ export function startCanyon(state) {
   state.bestEndless = loadBestEndless();
   state.phase = "playing";
   dealPlank(state);
+}
+
+// Rope tension: how strained the bridge ropes are, 0 (steady) to 1
+// (about to snap). Each crack on the plank being built loads the ropes
+// further; the HUD bar and the scene's fraying hangers read this.
+export function ropeTension(state) {
+  if (state.phase !== "playing") return 0;
+  return state.cracks / MAX_CRACKS;
+}
+
+export function tensionLabel(state) {
+  const t = ropeTension(state);
+  if (t >= 2 / 3) return "about to snap";
+  if (t >= 1 / 3) return "straining";
+  return "steady";
 }
 
 // The word the player has built from rack tiles so far.
@@ -360,6 +414,8 @@ export function previewWord(state) {
     submittable,
     points: scored ? scored.points : null,
     scored,
+    letterSum: letterValueSum(word),
+    letterPoints: letterValueSum(word) * LETTER_POINT_FACTOR,
     echoUsed: echoUsed(state),
     bold: isBoldEnding(word),
     nextLetter: word.length > 0 ? word[word.length - 1] : null,
@@ -422,6 +478,18 @@ export function submitWord(state, rawWord) {
 
   const usedEcho = builtWord(state) === word && echoUsed(state);
   const scored = scorePlank(state, word, usedEcho);
+  // A landed rune plank earns a gift: it mends a spent rope, or — when
+  // every rope is whole — banks a letter swap for a later rack.
+  let gift = null;
+  if (state.rune) {
+    if (state.ropes < START_ROPES) {
+      state.ropes += 1;
+      gift = "rope";
+    } else {
+      state.swaps += 1;
+      gift = "swap";
+    }
+  }
   state.planks.push({
     word,
     rune: state.rune,
@@ -431,8 +499,10 @@ export function submitWord(state, rawWord) {
     perfect: scored.perfect,
     echo: usedEcho,
     bold: scored.boldBonus > 0,
+    gift,
   });
   state.score += scored.points;
+  state.letterPointsTotal += scored.letterPoints;
   if (scored.perfect) state.perfectCount += 1;
   if (word.length >= STREAK_MIN_LENGTH) {
     state.streak += 1;
@@ -441,13 +511,19 @@ export function submitWord(state, rawWord) {
     state.streak = 0;
   }
   state.lastPlaced = word;
-  state.popup = { ...scored, word };
+  state.popup = { ...scored, word, gift };
   const won = !state.endless && state.planks.length >= state.level.planks;
   let ropeNote = "";
   if (state.endless && state.planks.length % ENDLESS_ROPE_EVERY === 0 && state.ropes < START_ROPES) {
     state.ropes += 1;
     ropeNote = ` ${state.planks.length} planks — a rope is restored!`;
   }
+  const giftNote =
+    gift === "rope"
+      ? " The rune mends a rope — back to full strength!"
+      : gift === "swap"
+        ? ` The rune grants a letter swap (${state.swaps} banked).`
+        : "";
   state.feedback = {
     ok: true,
     message:
@@ -457,7 +533,7 @@ export function submitWord(state, rawWord) {
           ? `${word.toUpperCase()} lands perfect — no cracks! The explorer steps on.`
           : scored.multiplier > 1
             ? `${word.toUpperCase()} holds firm — streak ×${scored.multiplier}! The explorer steps on.`
-            : `${word.toUpperCase()} holds firm. The explorer steps on.`) + ropeNote,
+            : `${word.toUpperCase()} holds firm. The explorer steps on.`) + giftNote + ropeNote,
   };
   if (won) {
     state.phase = "won";
@@ -472,6 +548,7 @@ export function submitWord(state, rawWord) {
     golden: scored.golden,
     runeBonus: scored.runeBonus,
     perfect: scored.perfect,
+    gift,
     won,
     message: state.feedback.message,
   };
@@ -496,6 +573,50 @@ export function useRope(state) {
     state.feedback = { ok: true, message: `Rope used: ${word.toUpperCase()} swings into place. ${state.ropes} rope${state.ropes === 1 ? "" : "s"} left.` };
   }
   return result;
+}
+
+// Spends one banked swap: the rack tile at `index` is replaced by a new
+// letter drawn from the frequency pool. The swap only goes through when
+// the rack still holds a legal word afterwards — a swap can never strand
+// the plank — and the hidden solution is re-solved so hints stay truthful.
+// Refusals carry their exact reason and keep the token.
+export function swapTile(state, index) {
+  if (state.phase !== "playing") return { ok: false, message: "" };
+  if (state.swaps <= 0) {
+    state.feedback = { ok: false, message: "No swaps banked — land a rune plank to earn one." };
+    return { ok: false, message: state.feedback.message };
+  }
+  if (!Number.isInteger(index) || index < 0 || index >= state.rack.length) {
+    state.feedback = { ok: false, message: "Pick a rack tile to swap." };
+    return { ok: false, message: state.feedback.message };
+  }
+  const pool = "etaoinsrlducmfwygpbvkxjqz".split("");
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(state.rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const start = requiredLetter(state);
+  for (const letter of pool) {
+    if (letter === state.rack[index]) continue;
+    const candidate = state.rack.slice();
+    candidate[index] = letter;
+    const solved = findBuildableWord(start, state.rune, candidate, runeSatisfied, (w) => scorePlank(state, w).points);
+    if (solved) {
+      const old = state.rack[index].toUpperCase();
+      state.rack = candidate;
+      state.solution = solved;
+      state.swaps -= 1;
+      state.built = [];
+      state.swapArmed = false;
+      state.feedback = {
+        ok: true,
+        message: `Swapped ${old} for ${letter.toUpperCase()} — the rack still holds a legal word. ${state.swaps} swap${state.swaps === 1 ? "" : "s"} left.`,
+      };
+      return { ok: true, message: state.feedback.message };
+    }
+  }
+  state.feedback = { ok: false, message: "That swap would strand the plank — no legal word would remain. Token kept." };
+  return { ok: false, message: state.feedback.message };
 }
 
 // Buys a clue about this plank's hidden solution for HINT_COST points.
@@ -547,9 +668,9 @@ export function gradeFor(state) {
     return { grade: "D", label: "Short Hop" };
   }
   const avg = state.planks.length > 0 ? state.score / state.planks.length : 0;
-  if (avg >= 135) return { grade: "S", label: "Canyon Master" };
-  if (avg >= 102) return { grade: "A", label: "Bridge Builder" };
-  if (avg >= 72) return { grade: "B", label: "Steady Crosser" };
-  if (avg >= 45) return { grade: "C", label: "Across!" };
+  if (avg >= 140) return { grade: "S", label: "Canyon Master" };
+  if (avg >= 105) return { grade: "A", label: "Bridge Builder" };
+  if (avg >= 75) return { grade: "B", label: "Steady Crosser" };
+  if (avg >= 48) return { grade: "C", label: "Across!" };
   return { grade: "D", label: "Scraped Across" };
 }

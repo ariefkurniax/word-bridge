@@ -5,7 +5,7 @@
 import { LEVELS, ENDLESS_INDEX } from "./levels.js";
 import {
   createGame, startCanyon, pickTile, unpickLast, clearBuilt, typeLetter,
-  builtWord, submitWord, useRope, useHint,
+  builtWord, submitWord, useRope, useHint, swapTile,
 } from "./bridge.js";
 import { renderAll } from "./render.js";
 import { bindInput } from "./input.js";
@@ -26,8 +26,12 @@ const els = {
   ropes: document.getElementById("hud-ropes"),
   streak: document.getElementById("hud-streak"),
   streakWrap: document.getElementById("hud-streak-wrap"),
-  strength: document.getElementById("hud-strength"),
-  strengthWrap: document.getElementById("hud-strength-wrap"),
+  streakPips: document.getElementById("hud-streak-pips"),
+  swaps: document.getElementById("hud-swaps"),
+  swapsWrap: document.getElementById("hud-swaps-wrap"),
+  tensionFill: document.getElementById("hud-tension-fill"),
+  tensionLabel: document.getElementById("hud-tension-label"),
+  tensionWrap: document.getElementById("hud-tension-wrap"),
   chainStrip: document.getElementById("chain-strip"),
   titleOverlay: document.getElementById("title-overlay"),
   nextLetter: document.getElementById("next-letter"),
@@ -43,6 +47,7 @@ const els = {
   placeBtn: document.getElementById("place-btn"),
   clearBtn: document.getElementById("clear-btn"),
   hintBtn: document.getElementById("hint-btn"),
+  swapBtn: document.getElementById("swap-btn"),
   ropeBtn: document.getElementById("rope-btn"),
   menuBtn: document.getElementById("menu-btn"),
   soundBtn: document.getElementById("sound-btn"),
@@ -110,6 +115,16 @@ function soundFor(result) {
 
 const handlers = {
   onPickTile(index) {
+    // In swap mode a tile tap spends the banked swap on that tile
+    // instead of picking it into the word.
+    if (state.swapArmed) {
+      const result = swapTile(state, index);
+      if (result.message) announce(result.message);
+      if (result.ok) playPlankLand(false);
+      else playReject();
+      render();
+      return;
+    }
     pickTile(state, index);
     playTileTick();
     render();
@@ -124,12 +139,14 @@ const handlers = {
   },
   onTypeLetter(letter) {
     if (state.phase !== "playing") return;
+    state.swapArmed = false;
     typeLetter(state, letter);
     playTileTick();
     render();
   },
   onPlace() {
     if (state.phase === "menu") return handlers.onStart();
+    state.swapArmed = false;
     const result = submitWord(state, builtWord(state));
     if (result.message) announce(result.message);
     soundFor(result);
@@ -148,6 +165,12 @@ const handlers = {
   onHint() {
     const result = useHint(state);
     if (result.message) announce(result.message);
+    render();
+  },
+  onSwapArm() {
+    if (state.phase !== "playing" || state.swaps <= 0) return;
+    state.swapArmed = !state.swapArmed;
+    announce(state.swapArmed ? "Swap armed: tap a rack tile to trade it for a new letter." : "Swap disarmed.");
     render();
   },
   onChooseLevel(index) {
